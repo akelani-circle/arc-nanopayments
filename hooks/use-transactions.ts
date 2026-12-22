@@ -16,9 +16,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import type { RealtimeChannel } from "@supabase/supabase-js";
+import { watchTable } from "@/lib/watch-table";
 
 export type PaymentEvent = {
   id: string;
@@ -34,81 +34,15 @@ export type PaymentEvent = {
 export function usePaymentEvents() {
   const [events, setEvents] = useState<PaymentEvent[]>([]);
   const [loading, setLoading] = useState(true);
-  const channelRef = useRef<RealtimeChannel | null>(null);
 
-  useEffect(() => {
-    const supabase = createClient();
-
-    async function fetchInitial() {
-      const { data, error } = await supabase
-        .from("payment_events")
-        .select("*")
-        .order("created_at", { ascending: false });
-
-      if (error) {
-        console.error("Failed to fetch payment events:", error.message);
-      } else {
-        setEvents((prev) => {
-          if (prev.length === 0) return data as PaymentEvent[];
-          const fetched = data as PaymentEvent[];
-          const existingIds = new Set(fetched.map((e) => e.id));
-          const realtimeOnly = prev.filter((e) => !existingIds.has(e.id));
-          return [...realtimeOnly, ...fetched];
-        });
-      }
-      setLoading(false);
-    }
-
-    const channel = supabase
-      .channel("payment-events-realtime")
-      .on(
-        "postgres_changes",
-        { event: "INSERT", schema: "public", table: "payment_events" },
-        (payload) => {
-          setEvents((prev) => {
-            const newEvent = payload.new as PaymentEvent;
-            if (prev.some((ev) => ev.id === newEvent.id)) return prev;
-            return [newEvent, ...prev];
-          });
-        },
-      )
-      .on(
-        "postgres_changes",
-        { event: "UPDATE", schema: "public", table: "payment_events" },
-        (payload) => {
-          setEvents((prev) =>
-            prev.map((ev) =>
-              ev.id === (payload.new as PaymentEvent).id
-                ? (payload.new as PaymentEvent)
-                : ev,
-            ),
-          );
-        },
-      )
-      .on(
-        "postgres_changes",
-        { event: "DELETE", schema: "public", table: "payment_events" },
-        (payload) => {
-          setEvents((prev) =>
-            prev.filter(
-              (ev) => ev.id !== (payload.old as { id: string }).id,
-            ),
-          );
-        },
-      )
-      .subscribe((status) => {
-        // Fetch only once the subscription is live, so no events are missed.
-        if (status === "SUBSCRIBED") {
-          fetchInitial();
-        }
-      });
-
-    channelRef.current = channel;
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, []);
+  useEffect(
+    () =>
+      watchTable<PaymentEvent>(createClient(), "payment_events", (rows) => {
+        setEvents(rows);
+        setLoading(false);
+      }),
+    [],
+  );
 
   return { events, loading };
 }

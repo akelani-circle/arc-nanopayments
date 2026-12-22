@@ -26,9 +26,10 @@ import { WithdrawDialog } from "./withdraw-dialog";
 import { Info, Loader2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 
-export function TopBarGatewayControls() {
+export function TopBarGatewayControls({ className }: { className?: string }) {
   const [balances, setBalances] = useState<GatewayBalances | null>(null);
   const [loading, setLoading] = useState(false);
   const channelRef = useRef<RealtimeChannel | null>(null);
@@ -89,40 +90,34 @@ export function TopBarGatewayControls() {
   }, [fetchBalances]);
 
   return (
-    <div className="flex flex-1 items-center justify-between gap-3 min-w-0">
-      <div className="flex items-center gap-4 min-w-0">
-        <span className="font-semibold text-sm truncate">Arc Nanopayments</span>
-        <WithdrawDialog
-          maxAvailable={balances?.gateway.available ?? "0"}
-          onWithdraw={fetchBalances}
+    <div className={cn("flex flex-wrap items-center justify-between gap-2", className)}>
+      <WithdrawDialog
+        maxAvailable={balances?.gateway.available ?? "0"}
+        onWithdraw={fetchBalances}
+      />
+
+      <Badge variant="outline" className="gap-1.5 text-xs pr-1.5">
+        <span className="text-muted-foreground font-sans">Gateway:</span>
+        <span className="font-mono leading-none translate-y-px inline-flex items-center gap-1">
+          {loading && !balances ? <Loader2 size={12} className="animate-spin" /> : null}
+          {balances ? `$${balances.gateway.available} USDC` : loading ? "Loading..." : "—"}
+        </span>
+        <GatewayBalanceDialog
+          balances={balances}
+          loading={loading}
+          onRefresh={fetchBalances}
+          trigger={
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-5 w-5 -mr-0.5"
+              aria-label="Open gateway balance details"
+            >
+              <Info size={12} className="text-muted-foreground" />
+            </Button>
+          }
         />
-      </div>
-
-      <div className="flex items-center gap-2 shrink-0">
-        <Badge variant="outline" className="gap-1.5 text-xs pr-1.5">
-          <span className="text-muted-foreground font-sans">Gateway:</span>
-          <span className="font-mono leading-none translate-y-px inline-flex items-center gap-1">
-            {loading && !balances ? <Loader2 size={12} className="animate-spin" /> : null}
-            {balances ? `$${balances.gateway.available} USDC` : loading ? "Loading..." : "—"}
-          </span>
-          <GatewayBalanceDialog
-            balances={balances}
-            loading={loading}
-            onRefresh={fetchBalances}
-            trigger={
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-5 w-5 -mr-0.5"
-                aria-label="Open gateway balance details"
-              >
-                <Info size={12} className="text-muted-foreground" />
-              </Button>
-            }
-          />
-        </Badge>
-
-      </div>
+      </Badge>
     </div>
   );
 }

@@ -16,11 +16,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-"use server";
-
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
-import { credentialsMatch } from "@/lib/auth";
+import { NextRequest, NextResponse } from "next/server";
+import { credentialsMatch, rejectCrossSite } from "@/lib/auth";
 import {
   SESSION_COOKIE,
   SESSION_MAX_AGE_SECONDS,
@@ -28,24 +26,31 @@ import {
   getSessionSecret,
 } from "@/lib/session";
 
-export async function login(formData: FormData) {
-  const email = formData.get("email");
-  const password = formData.get("password");
+export async function POST(req: NextRequest) {
+  const denied = rejectCrossSite(req);
+  if (denied) return denied;
+
+  const body = await req.json().catch(() => null);
+  const email: unknown = body?.email;
+  const password: unknown = body?.password;
 
   if (
     typeof email !== "string" ||
     typeof password !== "string" ||
     !credentialsMatch(email, password)
   ) {
-    return { error: "Invalid credentials" };
+    return NextResponse.json({ error: "Invalid credentials" }, { status: 401 });
   }
 
   const secret = getSessionSecret();
   if (!secret) {
-    return {
-      error:
-        "Server is not configured: set SESSION_SECRET (16+ characters) in .env.local. `npm run generate-wallets` adds one.",
-    };
+    return NextResponse.json(
+      {
+        error:
+          "Server is not configured: set SESSION_SECRET (16+ characters) in .env.local. `npm run generate-wallets` adds one.",
+      },
+      { status: 500 },
+    );
   }
 
   const cookieStore = await cookies();
@@ -57,11 +62,5 @@ export async function login(formData: FormData) {
     maxAge: SESSION_MAX_AGE_SECONDS,
   });
 
-  redirect("/dashboard");
-}
-
-export async function logout() {
-  const cookieStore = await cookies();
-  cookieStore.delete(SESSION_COOKIE);
-  redirect("/");
+  return NextResponse.json({ success: true });
 }

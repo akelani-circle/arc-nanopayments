@@ -17,10 +17,11 @@
  */
 
 import { createBrowserClient } from "@supabase/ssr";
+import { browserSupabaseUrl } from "@/lib/supabase/browser-url";
 
 export function createClient() {
   return createBrowserClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    browserSupabaseUrl(process.env.NEXT_PUBLIC_SUPABASE_URL!, window.location),
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
   );
 }

@@ -22,9 +22,11 @@ import { queryBuilder, queueTables } from "../helpers/supabase-mock";
 
 const db = vi.hoisted(() => ({ from: vi.fn() }));
 const facilitator = vi.hoisted(() => ({ verify: vi.fn(), settle: vi.fn() }));
+const facilitatorConfig = vi.hoisted(() => ({ value: undefined as unknown }));
 vi.mock("@supabase/supabase-js", () => ({ createClient: () => db }));
 vi.mock("@circle-fin/x402-batching/server", () => ({
-  BatchFacilitatorClient: function () {
+  BatchFacilitatorClient: function (config: unknown) {
+    facilitatorConfig.value = config;
     return facilitator;
   },
 }));
@@ -56,6 +58,10 @@ afterEach(() => {
 });
 
 describe("withGateway", () => {
+  it("verifies and settles with the testnet facilitator, which supports Arc Testnet", () => {
+    expect(facilitatorConfig.value).toEqual({ url: "https://gateway-api-testnet.circle.com" });
+  });
+
   it("answers 402 with payment requirements when there is no payment", async () => {
     const res = await route()(new NextRequest("http://localhost/api/premium/quote"));
     expect(res.status).toBe(402);
