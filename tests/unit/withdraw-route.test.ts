@@ -156,6 +156,17 @@ describe("POST /api/gateway/withdraw — behaviour", () => {
     expect(db.from).not.toHaveBeenCalled();
   });
 
+  it("asks for testnet USDC when the seller has no gas on Arc", async () => {
+    gateway.getBalances.mockResolvedValue({
+      wallet: { formatted: "0" },
+      gateway: { formattedAvailable: "10.5" },
+    });
+    const res = await call({ amount: "1", destinationChain: "arcTestnet" });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toMatch(/no USDC on Arc Testnet to pay for gas fees\. Fund it with testnet USDC/);
+    expect(withdraw).not.toHaveBeenCalled();
+  });
+
   it("allows withdrawing exactly the available balance", async () => {
     const insert = queryBuilder({ data: { id: "w1" } });
     const update = queryBuilder({});
@@ -216,7 +227,7 @@ describe("POST /api/gateway/withdraw — behaviour", () => {
     const res = await call({ amount: "1", destinationChain: "arcTestnet" });
 
     expect(res.status).toBe(500);
-    expect((await res.json()).error).toMatch(/insufficient native tokens/);
+    expect((await res.json()).error).toMatch(/insufficient USDC to pay for gas on Arc Testnet\. Fund 0xSellerWallet with testnet USDC/);
     expect(update.update).toHaveBeenCalledWith({ status: "failed" });
   });
 
