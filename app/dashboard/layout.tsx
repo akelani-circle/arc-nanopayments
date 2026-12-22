@@ -29,9 +29,11 @@ export default function DashboardLayout({
   return (
     <div className="min-h-screen flex flex-col">
       <header className="border-b">
-        <div className="flex items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <TopBarGatewayControls />
-          <form action={logout}>
+        {/* Phones: title and sign-out on top, Withdraw and balance on a full-width row below. */}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-6">
+          <span className="font-semibold text-sm">Arc Nanopayments</span>
+          <TopBarGatewayControls className="order-last w-full sm:order-none sm:w-auto sm:flex-1" />
+          <form action={logout} className="ml-auto sm:ml-0">
             <Button variant="ghost" size="icon" type="submit">
               <LogOut size={16} className="text-muted-foreground" />
             </Button>
