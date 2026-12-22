@@ -148,9 +148,11 @@ const usdcTxHash = await withNonceRetry(
 await publicClient.waitForTransactionReceipt({ hash: usdcTxHash });
 console.log(`  USDC transferred (${usdcTxHash.slice(0, 10)}...)`);
 
+// rpcUrl: the library's built-in Arc Testnet RPC (rpc.testnet.arc.network) no longer exists.
 const gateway = new GatewayClient({
   chain: "arcTestnet",
   privateKey: ephemeralKey,
+  rpcUrl: ARC_TESTNET_RPC,
 });
 
 let index = 0;
