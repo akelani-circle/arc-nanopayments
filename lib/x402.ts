@@ -34,7 +34,11 @@ function getSellerAddress(): `0x${string}` | null {
     : null;
 }
 
-const facilitator = new BatchFacilitatorClient();
+// The library's default facilitator is mainnet, which rejects Arc Testnet payments
+// with "unsupported_network".
+const facilitator = new BatchFacilitatorClient({
+  url: "https://gateway-api-testnet.circle.com",
+});
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
