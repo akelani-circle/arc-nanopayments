@@ -26,15 +26,19 @@ const cookies = vi.hoisted(() => vi.fn());
 const gateway = vi.hoisted(() => ({
   address: "0xSellerWallet",
   getBalances: vi.fn(),
-  withdraw: vi.fn(),
 }));
 const GatewayClient = vi.hoisted(() => vi.fn());
+const withdraw = vi.hoisted(() => vi.fn());
 
 vi.mock("next/headers", () => ({ cookies }));
 vi.mock("@supabase/supabase-js", () => ({ createClient: () => db }));
 vi.mock("@circle-fin/x402-batching/client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@circle-fin/x402-batching/client")>()),
   GatewayClient,
+}));
+vi.mock("@/lib/gateway-withdraw", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/gateway-withdraw")>()),
+  withdraw,
 }));
 
 import { POST } from "@/app/api/gateway/withdraw/route";
@@ -59,7 +63,7 @@ const funded = () =>
 beforeEach(() => {
   db.from.mockReset();
   gateway.getBalances.mockReset();
-  gateway.withdraw.mockReset();
+  withdraw.mockReset();
   GatewayClient.mockReset();
   GatewayClient.mockImplementation(function () {
     return gateway;
@@ -148,7 +152,7 @@ describe("POST /api/gateway/withdraw — behaviour", () => {
     const res = await call({ amount: "10.500001", destinationChain: "arcTestnet" });
     expect(res.status).toBe(400);
     expect((await res.json()).error).toMatch(/Insufficient gateway balance/);
-    expect(gateway.withdraw).not.toHaveBeenCalled();
+    expect(withdraw).not.toHaveBeenCalled();
     expect(db.from).not.toHaveBeenCalled();
   });
 
@@ -156,7 +160,7 @@ describe("POST /api/gateway/withdraw — behaviour", () => {
     const insert = queryBuilder({ data: { id: "w1" } });
     const update = queryBuilder({});
     queueTables(db, { withdrawals: [insert, update] });
-    gateway.withdraw.mockResolvedValue({
+    withdraw.mockResolvedValue({
       mintTxHash: "0xabc", formattedAmount: "10.5",
       sourceChain: "arcTestnet", destinationChain: "arcTestnet", recipient: DEST,
     });
@@ -168,7 +172,7 @@ describe("POST /api/gateway/withdraw — behaviour", () => {
     const insert = queryBuilder({ data: { id: "w1" } });
     const update = queryBuilder({});
     queueTables(db, { withdrawals: [insert, update] });
-    gateway.withdraw.mockResolvedValue({
+    withdraw.mockResolvedValue({
       mintTxHash: "0xabc",
       formattedAmount: "2.5",
       sourceChain: "arcTestnet",
@@ -187,18 +191,27 @@ describe("POST /api/gateway/withdraw — behaviour", () => {
       destination_address: DEST,
       status: "submitted",
     });
-    expect(gateway.withdraw).toHaveBeenCalledWith("0.5", {
+    expect(withdraw).toHaveBeenCalledWith(gateway, "0.5", {
       chain: "arcTestnet",
       recipient: DEST,
     });
     expect(update.update).toHaveBeenCalledWith({ status: "confirmed", tx_hash: "0xabc" });
   });
 
+  it("reads Arc Testnet balances through the live RPC host", async () => {
+    queueTables(db, { withdrawals: [queryBuilder({ data: { id: "w1" } }), queryBuilder({})] });
+    withdraw.mockResolvedValue({ mintTxHash: "0xabc" });
+    await call({ amount: "1", destinationChain: "arcTestnet" });
+    expect(GatewayClient).toHaveBeenCalledWith(
+      expect.objectContaining({ chain: "arcTestnet", rpcUrl: "https://rpc.testnet.arc.io" }),
+    );
+  });
+
   it("marks the withdrawal failed and returns a friendly gas message", async () => {
     const insert = queryBuilder({ data: { id: "w1" } });
     const update = queryBuilder({});
     queueTables(db, { withdrawals: [insert, update] });
-    gateway.withdraw.mockRejectedValue(new Error("insufficient funds for gas * price + value"));
+    withdraw.mockRejectedValue(new Error("insufficient funds for gas * price + value"));
 
     const res = await call({ amount: "1", destinationChain: "arcTestnet" });
 
@@ -211,7 +224,7 @@ describe("POST /api/gateway/withdraw — behaviour", () => {
     const insert = queryBuilder({ data: { id: "w1" } });
     const update = queryBuilder({ error: { message: "db down" } });
     queueTables(db, { withdrawals: [insert, update] });
-    gateway.withdraw.mockResolvedValue({
+    withdraw.mockResolvedValue({
       mintTxHash: "0xabc", formattedAmount: "1",
       sourceChain: "arcTestnet", destinationChain: "arcTestnet", recipient: DEST,
     });
@@ -223,6 +236,6 @@ describe("POST /api/gateway/withdraw — behaviour", () => {
     queueTables(db, { withdrawals: [queryBuilder({ error: { message: "db down" } })] });
     const res = await call({ amount: "1", destinationChain: "arcTestnet" });
     expect(res.status).toBe(500);
-    expect(gateway.withdraw).not.toHaveBeenCalled();
+    expect(withdraw).not.toHaveBeenCalled();
   });
 });

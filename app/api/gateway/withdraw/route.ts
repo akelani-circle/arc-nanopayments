@@ -26,6 +26,7 @@ import { createClient } from "@supabase/supabase-js";
 import { isAddress, parseUnits } from "viem";
 import { requireSession } from "@/lib/auth";
 import { parseUsdcAmount } from "@/lib/validation";
+import { rpcUrlFor, withdraw } from "@/lib/gateway-withdraw";
 
 const SUPPORTED_CHAIN_LABELS: Record<string, string> = {
   arcTestnet: "Arc Testnet",
@@ -104,6 +105,7 @@ export async function POST(req: NextRequest) {
   const gateway = new GatewayClient({
     chain: "arcTestnet",
     privateKey: privateKey as `0x${string}`,
+    rpcUrl: rpcUrlFor("arcTestnet"),
   });
 
   const isCrossChain = destinationChain !== "arcTestnet";
@@ -140,6 +142,7 @@ export async function POST(req: NextRequest) {
       const destGateway = new GatewayClient({
         chain: destinationChain as SupportedChainName,
         privateKey: privateKey as `0x${string}`,
+        rpcUrl: rpcUrlFor(destinationChain as SupportedChainName),
       });
       const destBalances = await destGateway.getBalances();
       if (
@@ -182,7 +185,8 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const result = await gateway.withdraw(amount, {
+    // Not gateway.withdraw(): its mint uses a dead Arc RPC (see lib/gateway-withdraw.ts).
+    const result = await withdraw(gateway, amount, {
       chain: destinationChain as SupportedChainName,
       recipient: destinationAddress
         ? (destinationAddress as `0x${string}`)
