@@ -16,7 +16,6 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { logout } from "@/app/actions";
 import { Button } from "@/components/ui/button";
 import { TopBarGatewayControls } from "@/components/dashboard/top-bar-gateway-controls";
 import { LogOut } from "lucide-react";
@@ -33,7 +32,7 @@ export default function DashboardLayout({
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-6">
           <span className="font-semibold text-sm">Arc Nanopayments</span>
           <TopBarGatewayControls className="order-last w-full sm:order-none sm:w-auto sm:flex-1" />
-          <form action={logout} className="ml-auto sm:ml-0">
+          <form action="/api/auth/logout" method="post" className="ml-auto sm:ml-0">
             <Button variant="ghost" size="icon" type="submit">
               <LogOut size={16} className="text-muted-foreground" />
             </Button>

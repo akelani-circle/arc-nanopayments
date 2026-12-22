@@ -19,24 +19,39 @@
 "use client";
 
 import { useState } from "react";
-import { login } from "./actions";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 export default function SignIn() {
+  const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
   async function handleSubmit(formData: FormData) {
     setPending(true);
     setError(null);
-    const result = await login(formData);
-    if (result?.error) {
-      setError(result.error);
-      setPending(false);
+    try {
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: formData.get("email"),
+          password: formData.get("password"),
+        }),
+      });
+      if (response.ok) {
+        router.push("/dashboard");
+        return;
+      }
+      const { error } = await response.json();
+      setError(error);
+    } catch {
+      setError("Could not sign in. Please try again.");
     }
+    setPending(false);
   }
 
   return (

@@ -58,3 +58,13 @@ export async function requireSession(): Promise<NextResponse | null> {
   if (await hasValidSession()) return null;
   return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 }
+
+/**
+ * Stops other websites from signing a visitor in or out. Browsers set
+ * Sec-Fetch-Site themselves, so a page cannot forge it. Returns a 403 response to
+ * return early with, or null when the request is allowed.
+ */
+export function rejectCrossSite(req: Request): NextResponse | null {
+  if (req.headers.get("sec-fetch-site") !== "cross-site") return null;
+  return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+}
